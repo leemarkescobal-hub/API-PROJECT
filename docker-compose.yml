@@ -1,0 +1,59 @@
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    command: ["--max_allowed_packet=32M"]
+    environment:
+      MARIADB_DATABASE: turista_api
+      MARIADB_USER: turista
+      MARIADB_PASSWORD: ${TURISTA_DB_PASSWORD:-turista-local-dev}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-turista-local-root}
+    volumes:
+      - turista_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    environment:
+      TURISTA_DB_HOST: db
+      TURISTA_DB_PORT: "3306"
+      TURISTA_DB_USER: turista
+      TURISTA_DB_PASSWORD: ${TURISTA_DB_PASSWORD:-turista-local-dev}
+      TURISTA_DB_NAME: turista_api
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8001:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    environment:
+      TURISTA_API_INTERNAL_URL: http://api:8000/api/v1
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  turista_db_data:

@@ -1,0 +1,5 @@
+FROM php:8.3-apache
+
+COPY . /var/www/html/API/
+
+ENV TURISTA_API_INTERNAL_URL=http://api:8000/api/v1
